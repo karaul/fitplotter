@@ -418,6 +418,18 @@ document.addEventListener('DOMContentLoaded', function () {
 	// popup windows to change line properties: color, thickness
 
 
+	function averageInRange(dataPoints, xMin, xMax) {
+		let sum = 0,
+			npts = 0;
+		for (let point of dataPoints) {
+			if (point.x >= xMin && point.x <= xMax && Number.isFinite(point.y)) {
+				sum += point.y;
+				npts++;
+			}
+		}
+		return npts > 0 ? sum / npts : NaN;
+	}
+
 	function updateMapSegment(e) {
 		//console.log(document.getElementById('xaxis').value);
 		const showMapSegmentFlag = !((document.getElementById('xaxis').value === "lap_number") ||
@@ -431,47 +443,31 @@ document.addEventListener('DOMContentLoaded', function () {
 				let xMax = e.axisX[0].viewportMaximum || e.axisX[0].maximum;
 				xMax = (xMax == null) ? chart.axisX[0].get("maximum") : xMax;
 				let xname = document.getElementById('xaxis').value;
-				let ycalc = Array(chartdata.length).fill(0),
-					npts = 0;
-				//console.log(ycalc);
-				//console.log(chartdata);
 				if (withGPS) mapSegment.setLatLngs([
 					[]
 				]);
-				// the faster way : (1) find first index at x=xmin, and (2) do loop till xmax ?
 				for (let k in fitdata.records) {
-					//for (var k=0; k < chart.data[0].dataPoints.length; k++){
 					let record = fitdata.records[k];
 					if (record[xname] >= xMin && record[xname] <= xMax) {
-
 						if (withGPS && !(isNaN(record["position_lat"]) || isNaN(record["position_long"])))
 							mapSegment.addLatLng([record["position_lat"], record["position_long"]]);
-
-						npts++;
-
-						for (let n = 0; n < chartdata.length; n++) {
-							if (chartdata[n].type === "scatter") {} else {
-								if (k < chartdata[n].dataPoints.length) {
-									if ("y" in chartdata[n].dataPoints[k]) {
-										ycalc[n] += isNaN(chartdata[n].dataPoints[k].y) ? 0 : chartdata[n].dataPoints[k].y;
-									}
-								}
-							}
-						}
 					}
 				}
 
+				// every curve is averaged over its own points,
+				// because curves from different files have different numbers of points
 				let averinfo = ""; //"Parameter  Average";
-				for (let n = 0; n < chartdata.length; n++) {
-					//console.log(chartdata[n].type);
-					if (chartdata[n].type === "scatter") {} else {
-						ycalc[n] = ycalc[n] / npts;
-						averinfo = averinfo + "<b>" + chartdata[n].name + "</b>: " + ycalc[n].toFixed(2) + "<br/>";
-					}
+				for (let curve of chartdata) {
+					if (curve.type === "scatter") continue;
+					let average = averageInRange(curve.dataPoints, xMin, xMax);
+					averinfo = averinfo + "<b>" + curve.name + "</b>: " +
+						(isNaN(average) ? "no data" : average.toFixed(2)) + "<br/>";
 				}
+				// the active file may have no track in the zoomed range
+				const popupPosition = mapSegment.getBounds().isValid() ? mapSegment.getCenter() : mymap.getCenter();
 				mapSegmentInfo = L.popup({
 						autoClose: true
-					}).setLatLng(mapSegment.getCenter())
+					}).setLatLng(popupPosition)
 					.setContent(averinfo).openOn(mymap);
 			} else if (e.trigger === "reset") {
 				if (withGPS) mapSegment.setLatLngs([
