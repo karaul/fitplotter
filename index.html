@@ -6,13 +6,14 @@
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<link rel="stylesheet" href="./src/leaflet/dist/leaflet.css" />
 	<script src="./src/leaflet/dist/leaflet.js"></script>
-	<script type="text/javascript" src="./src/canvasjs/canvasjs.min.js"></script>
+	<script src="./src/plotly/plotly-basic.min.js"></script>
 
 	<script src="https://unpkg.com/axios/dist/axios.min.js"></script>
 	
 	<script>var module = {};</script>
 	<script src=./src/fit-parser.js></script>
 	<script src=./src/tkl-parser.js></script>
+	<script src=./src/chart.js></script>
 	<script src=./src/main.js></script>
 
 	<style>

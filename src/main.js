@@ -130,21 +130,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
 	const tklParser = new TklParser();
 
-	// variables for working with canvasjs
+	// curves on the plot, see chart.js
 	var chartdata = [];
-	var axisXops = {
-		crosshair: {
-			enabled: true,
-			snapToDataPoint: true,
-			updated: updateMapPosition
-		},
-		gridThickness: 0.15,
-		titleFontSize: 15,
-		labelFontSize: 15,
-		labelAngle: 0
-	};
-	var axisYops = [],
-		axisY2ops = [];
+	var xTitle = "";
 
 	var yOptions = {
 		distance: [],
@@ -158,24 +146,14 @@ document.addEventListener('DOMContentLoaded', function () {
 	};
 
 
-	var chart = new CanvasJS.Chart("plotarea", {
-		zoomEnabled: true,
-		zoomType: "x", // "x","y", "xy"
-		rangeChanging: updateMapSegment,
-		//animationEnabled: true,
-		theme: "light2", // "light1", "light2", "dark1", "dark2"		
-		axisX: axisXops,
-		axisY: axisYops,
-		axisY2: axisY2ops,
-		legend: {
-			fontSize: 15,
-			cursor: "pointer",
-			itemclick: toggleDataSeries
-		},
-		data: chartdata
+	var chart = new FitChart("plotarea", {
+		onZoom: updateMapSegment,
+		onReset: resetMapSegment,
+		onHover: updateMapPosition,
+		onLegendClick: legendClick
 	});
 
-	var activeLine;
+	var activeCurve; // the curve which is changed in the popup window
 
 	// variables for working with the map 
 	var Ltracks = [];
@@ -213,7 +191,7 @@ document.addEventListener('DOMContentLoaded', function () {
 	}
 
 
-	function getDataFromFitForCanvasJS(fitdatalocal, fieldx, fieldy) {
+	function getDataFromFit(fitdatalocal, fieldx, fieldy) {
 		var dataPoints = [];
 		if (fieldx === "timestamp" && fieldy.slice(0, 3) === "lap") {
 			for (let k = 0; k < fitdatalocal.laps.length; k++) {
@@ -298,34 +276,20 @@ document.addEventListener('DOMContentLoaded', function () {
 		});
 		if (yold && yOptions[xaxis].includes(yold)) ylist.value = yold;
 		cleanPlotFlag = (cleanPlotFlag || true);
-		axisXops.title = xaxisLabel[xaxis];
+		xTitle = xaxisLabel[xaxis] || xaxis;
 		document.getElementById('update').dispatchEvent(new Event('click'));
 	}
 
 	document.getElementById('ylist').onchange = function (e) {
 		let yobj = document.getElementById('ylist');
 		let xobj = document.getElementById('xaxis');
-		let axisYIndex, axisYType = "undefined";
 		let color = randomColor(1);
-		let aa = [axisYops, axisY2ops];
-		aaloop:
-			for (let kk in aa) {
-				let a = aa[kk];
-				for (let k in a) {
-					if (a[k].title === yobj.value) {
-						axisYIndex = k;
-						axisYType = (kk == 0 ? "primary" : "secondary");
-						break aaloop;
-					}
-				}
-			}
-		//console.log(document.getElementById('yaxis2').value );
-		if (axisYType === "undefined") {
+		if (!chartdata.some(c => c.axisTitle === yobj.value)) {
 			switch (yobj.value) {
-				case "heart_rate" || "lap_avg_heart_rate":
+				case "heart_rate":
 					color = "#ff0000";
 					break;
-				case "pace" || "lap_time":
+				case "pace":
 					color = "#0000ff";
 					break;
 				case "HRE":
@@ -333,79 +297,49 @@ document.addEventListener('DOMContentLoaded', function () {
 					break;
 				default:
 			}
-			if (axisYops.length < axisY2ops.length + 1) {
-				axisYType = "primary";
-				axisYops.push({
-					title: yobj.value,
-					lineColor: color,
-					autoCalculate: true,
-					labelFontSize: 15,
-					titleFontSize: 15,
-					gridThickness: 0.15,
-					crosshair: {
-						enabled: false,
-						snapToDataPoint: true
-					}
-				});
-				axisYIndex = axisYops.length - 1;
-			} else {
-				axisYType = "secondary";
-				axisY2ops.push({
-					title: yobj.value,
-					lineColor: color,
-					autoCalculate: true,
-					labelFontSize: 15,
-					titleFontSize: 15,
-					gridThickness: 0
-				});
-				axisYIndex = axisY2ops.length - 1;
-			}
 		}
-		//var datapoints = getDataFromFitForCanvasJS(fitdata, xobj.value, yobj.value);
 		let chartdataType = "line",
-			markerType = "none",
+			markerSymbol = "circle",
 			markerSize = 0;
 		if (yobj.value.slice(0, 3) === "lap" && xobj.value === "timestamp") {
 			chartdataType = "scatter";
-			markerType = "triangle";
+			markerSymbol = "triangle-up";
 			markerSize = 8;
 		}
 		if ((yobj.value.slice(0, 1) === "v" && xobj.value === "time_hrv") ||
 			(yobj.value.slice(-2) === "RR")) {
 			//chartdataType = "scatter";
-			markerType = "square";
+			markerSymbol = "square";
 			markerSize = 4;
 		}
 		if (xobj.value === "lap_number") {
 			chartdataType = "column";
 		}
-		//console.log(chartdataType);
 		chartdata = chartdata || [];
 		chartdata.push({
 			color: color,
 			lineThickness: 0.5,
 			type: chartdataType, //"line", // "scatter"
-			markerType: markerType,
+			markerSymbol: markerSymbol,
 			markerSize: markerSize,
-			showInLegend: true,
+			visible: true,
 			name: yobj.value + " " + activityLabel,
-			axisYType: axisYType,
-			axisYIndex: axisYIndex,
-			indexLabelPlacement: "inside",
-			indexLabelFontSize: 15,
-			dataPoints: getDataFromFitForCanvasJS(fitdata, xobj.value, yobj.value)
+			axisTitle: yobj.value,
+			dataPoints: getDataFromFit(fitdata, xobj.value, yobj.value)
 		});
 
-		chart.render();
+		chart.draw(chartdata, xTitle);
 	}
 
 	// popup windows to change line properties: color, thickness
 	var modal = document.getElementById("myModal");
 	document.getElementById("lineThickness").onchange = function () {
-		chart.data[activeLine].set("lineThickness", this.value);
+		activeCurve.lineThickness = Number(this.value);
+		chart.redraw();
 	}
 	document.getElementById("lineColοr").oninput = function () {
-		chart.data[activeLine].set("color", this.value);
+		activeCurve.color = this.value;
+		chart.redraw();
 	}
 	window.onclick = function (event) {
 		if (event.target == modal) {
@@ -430,134 +364,95 @@ document.addEventListener('DOMContentLoaded', function () {
 		return npts > 0 ? sum / npts : NaN;
 	}
 
-	function updateMapSegment(e) {
-		//console.log(document.getElementById('xaxis').value);
-		const showMapSegmentFlag = !((document.getElementById('xaxis').value === "lap_number") ||
-			(document.getElementById('xaxis').value === "time_hrv") ||
-			(document.getElementById('xaxis').value === "time_RR") ||
-			(document.getElementById('xaxis').value === "time_breath"));
-		if (showMapSegmentFlag) {
-			if (e.trigger === "zoom") {
-				let xMin = e.axisX[0].viewportMinimum;
-				xMin = (xMin == null) ? chart.axisX[0].get("minimum") : xMin;
-				let xMax = e.axisX[0].viewportMaximum || e.axisX[0].maximum;
-				xMax = (xMax == null) ? chart.axisX[0].get("maximum") : xMax;
-				let xname = document.getElementById('xaxis').value;
-				if (withGPS) mapSegment.setLatLngs([
-					[]
-				]);
-				for (let k in fitdata.records) {
-					let record = fitdata.records[k];
-					if (record[xname] >= xMin && record[xname] <= xMax) {
-						if (withGPS && !(isNaN(record["position_lat"]) || isNaN(record["position_long"])))
-							mapSegment.addLatLng([record["position_lat"], record["position_long"]]);
-					}
-				}
-
-				// every curve is averaged over its own points,
-				// because curves from different files have different numbers of points
-				let averinfo = ""; //"Parameter  Average";
-				for (let curve of chartdata) {
-					if (curve.type === "scatter") continue;
-					let average = averageInRange(curve.dataPoints, xMin, xMax);
-					averinfo = averinfo + "<b>" + curve.name + "</b>: " +
-						(isNaN(average) ? "no data" : average.toFixed(2)) + "<br/>";
-				}
-				// the active file may have no track in the zoomed range
-				const popupPosition = mapSegment.getBounds().isValid() ? mapSegment.getCenter() : mymap.getCenter();
-				mapSegmentInfo = L.popup({
-						autoClose: true
-					}).setLatLng(popupPosition)
-					.setContent(averinfo).openOn(mymap);
-			} else if (e.trigger === "reset") {
-				if (withGPS) mapSegment.setLatLngs([
-					[]
-				]);
+	// show the zoomed part of the track on the map, and the averages over it
+	function updateMapSegment(xMin, xMax) {
+		if (chartdata.length == 0) return;
+		const xname = document.getElementById('xaxis').value;
+		const showMapSegmentFlag = !["lap_number", "time_hrv", "time_RR", "time_breath"].includes(xname);
+		if (!showMapSegmentFlag) return;
+		if (withGPS) mapSegment.setLatLngs([
+			[]
+		]);
+		for (let k in fitdata.records) {
+			let record = fitdata.records[k];
+			if (record[xname] >= xMin && record[xname] <= xMax) {
+				if (withGPS && !(isNaN(record["position_lat"]) || isNaN(record["position_long"])))
+					mapSegment.addLatLng([record["position_lat"], record["position_long"]]);
 			}
 		}
-	}
 
-	function updateMapPosition(e) {
-		if (withGPS) {
-			var xgiven = e.value;
-			var xname = document.getElementById('xaxis').value;
-			var record = {};
-			for (let k in fitdata.records) {
-				record = fitdata.records[k];
-				if (record[xname] === xgiven) break
-			}
-			//console.log([ record["position_lat"], record["position_long"] ] );
-			if (!(isNaN(record["position_lat"]) || isNaN(record["position_long"])))
-				mapPosition.setLatLng([record["position_lat"], record["position_long"]]);
+		// every curve is averaged over its own points,
+		// because curves from different files have different numbers of points
+		let averinfo = ""; //"Parameter  Average";
+		for (let curve of chartdata) {
+			if (curve.type === "scatter") continue;
+			let average = averageInRange(curve.dataPoints, xMin, xMax);
+			averinfo = averinfo + "<b>" + curve.name + "</b>: " +
+				(isNaN(average) ? "no data" : average.toFixed(2)) + "<br/>";
 		}
+		// the active file may have no track in the zoomed range
+		const popupPosition = mapSegment.getBounds().isValid() ? mapSegment.getCenter() : mymap.getCenter();
+		mapSegmentInfo = L.popup({
+				autoClose: true
+			}).setLatLng(popupPosition)
+			.setContent(averinfo).openOn(mymap);
 	}
 
-	function toggleDataSeries(e) {
+	function resetMapSegment() {
+		if (withGPS) mapSegment.setLatLngs([
+			[]
+		]);
+	}
+
+	// move the marker to the point of the active track which is the nearest to the given x
+	function updateMapPosition(xgiven) {
+		if (!withGPS) return;
+		const xname = document.getElementById('xaxis').value;
+		let nearest = null;
+		for (let record of fitdata.records) {
+			if (isNaN(record[xname]) || isNaN(record["position_lat"]) || isNaN(record["position_long"])) continue;
+			if (nearest === null || Math.abs(record[xname] - xgiven) < Math.abs(nearest[xname] - xgiven))
+				nearest = record;
+		}
+		if (nearest !== null) mapPosition.setLatLng([nearest["position_lat"], nearest["position_long"]]);
+	}
+
+	function legendClick(curve) {
 		switch (document.getElementById('legendaction').value) {
 			case "hide_show":
-				if (typeof (e.dataSeries.visible) === "undefined" || e.dataSeries.visible) {
-					e.dataSeries.visible = false;
-				} else {
-					e.dataSeries.visible = true;
-				}
+				curve.visible = !curve.visible;
 				break;
 
 			case "change":
-				for (var k in chart.data) {
-					var c = chart.data[k];
-					if (c.name == e.dataSeries.name) {
-						activeLine = k;
-						modal.style.display = "block";
-						var color = c.get("color"),
-							hexcolor;
-						if (color[0] == "#") {
-							hexcolor = color;
-						} else {
-							const rgba = color.replace(/^rgba?\(|\s+|\)$/g, '').split(',');
-							hexcolor = `#${((1 << 24) + (parseInt(rgba[0]) << 16) + (parseInt(rgba[1]) << 8) + parseInt(rgba[2])).toString(16).slice(1)}`;
+				activeCurve = curve;
+				modal.style.display = "block";
+				var color = curve.color,
+					hexcolor;
+				if (color[0] == "#") {
+					hexcolor = color;
+				} else {
+					const rgba = color.replace(/^rgba?\(|\s+|\)$/g, '').split(',');
+					hexcolor = `#${((1 << 24) + (parseInt(rgba[0]) << 16) + (parseInt(rgba[1]) << 8) + parseInt(rgba[2])).toString(16).slice(1)}`;
+				}
+				document.getElementById("lineColοr").value = hexcolor;
+				document.getElementById("lineThickness").value = curve.lineThickness;
+				break;
 
-						}
-						//console.log(hexcolor);						
-						document.getElementById("lineColοr").value = hexcolor;
-						document.getElementById("lineThickness").value = c.get("lineThickness");
-						break;
-					}
-				}
-				break;
 			case "remove_curve":
-				for (var c of chart.data) {
-					if (c.name == e.dataSeries.name) {
-						c.remove();
-						break;
-					}
-				}
+				chartdata.splice(chartdata.indexOf(curve), 1);
 				break;
+
 			case "filter_curve":
 				var medfil1bin = document.getElementById('medfil1bin').value;
 				var averfil1bin = document.getElementById('averfil1bin').value;
-				var yold;
-				for (var k in chart.data) {
-					var c = chart.data[k];
-					if (c.name == e.dataSeries.name) {
-						activeLine = k;
-						yold = c.name;
-						break;
-					}
-				}
-				var xy = chart.data[activeLine].get("dataPoints");
-				var y = [];
-				for (var i = 0; i < xy.length; i++) {
-					y.push(xy[i].y)
-				}
-				var yfiltered = medfilter(y, medfil1bin);
-				var yfiltered2 = averfilter(yfiltered, averfil1bin);
-				for (var i = 0; i < xy.length; i++) {
-					xy[i].y = yfiltered2[i]
-				}
-
-				chart.data[activeLine].set("dataPoints", xy);
-				chart.data[activeLine].set("lineThickness", 2);
-				chart.data[activeLine].set("name", yold + " filter " + medfil1bin + "/" + averfil1bin);
+				var yold = curve.name;
+				var y = curve.dataPoints.map(p => p.y);
+				var yfiltered = averfilter(medfilter(y, medfil1bin), averfil1bin);
+				curve.dataPoints.forEach((p, i) => {
+					p.y = yfiltered[i];
+				});
+				curve.lineThickness = 2;
+				curve.name = yold + " filter " + medfil1bin + "/" + averfil1bin;
 
 				document.getElementById('ylist').value = yold.split(" ")[0];
 				document.getElementById('ylist').dispatchEvent(new Event('change'));
@@ -568,7 +463,7 @@ document.addEventListener('DOMContentLoaded', function () {
 				break;
 			default:
 		}
-		e.chart.render();
+		chart.redraw();
 	}
 
 	var mymap = L.map('map');
@@ -879,30 +774,17 @@ document.addEventListener('DOMContentLoaded', function () {
 	}
 
 	document.getElementById('zoom').onchange = function (e) {
-		let zoom = document.getElementById('zoom').value;
-		chart.axisX[0].crosshair.set("enabled", zoom.indexOf("x") >= 0);
-		for (let k = 0; k < chart.axisY.length; k++) {
-			chart.axisY[k].crosshair.set("enabled", zoom.indexOf("y") >= 0);
-		}
-		//chart.set("zoomType", document.getElementById('zoom').value);
-		chart.set("zoomType", zoom);
+		chart.setZoomMode(this.value);
 	}
 
 	document.getElementById('clean').onclick = function (e) {
 		// reset zoom
-		chart.options.axisX.viewportMinimum = chart.options.axisX.viewportMaximum = null;
-		// reset y-axis
+		chart.clearZoom();
 		document.getElementById('ylist').value = null;
-		for (let k = axisYops.length - 1; k >= 0; k--) {
-			axisYops.pop()
-		}
-		for (let k = axisY2ops.length - 1; k >= 0; k--) {
-			axisY2ops.pop()
-		}
 		for (let k = chartdata.length - 1; k >= 0; k--) {
 			chartdata.pop()
 		}
-		chart.render();
+		chart.draw(chartdata, xTitle);
 	}
 
 	document.getElementById('cleanMap').onclick = function (e) {

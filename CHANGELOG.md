@@ -7,6 +7,12 @@ Changes of the `fitplotter` project are documented in this file
 - οn-fly unzip of the downloaded file
 - ~~immediate analysis of the downloaded file~~ (impossible without an own server)
 
+## 2026-12-25
+
+- CanvasJS (commercial) is replaced by Plotly.js (MIT license). The work with the plot is moved into `src/chart.js`;
+- fixed bug: seconds were lost if x-axis = timestamp, and time was negative after midnight;
+- fixed bug: averages in the zoomed area were wrong if curves from different files are plotted;
+
 ## 2021-03-24
 
 - For x-axis = timestamp, now there appears breath_rate in y-axis droplist

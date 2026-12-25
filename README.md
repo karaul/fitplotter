@@ -74,7 +74,7 @@ Russians may also check [ЧАВО](https://github.com/karaul/fitplotter/blob/mai
 
 [Sarah Lucke](https://github.com/SarahLucke) who explained me how to make an online fitplotter version based on the github repository
 
-Thanks are to CanvasJS and Leaflet libraries for smooth work of the application.
+Thanks are to Plotly.js and Leaflet libraries for smooth work of the application.
 
 ## License
 
