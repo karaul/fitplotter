@@ -581,7 +581,7 @@ document.addEventListener('DOMContentLoaded', function () {
 			attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
 		}).addTo(mymap);
 		// or with mapbox
-		//const mapbox_access_token = 'pk.eyJ1Ijoia2FyYXVsIiwiYSI6ImNra3JqczZ1bzBwMGMycHBmdXRiMXZ0dTIifQ.fZTV-Hvc1R_25VWOKmhRlQ';
+		//const mapbox_access_token = 'YOUR_MAPBOX_TOKEN';
 		//L.tileLayer('https://api.mapbox.com/styles/v1/{id}/tiles/{z}/{x}/{y}?access_token=' + mapbox_access_token, 
 		//{
 		//	attribution: 'Map data &copy; <a href="https://www.openstreetmap.org/">OpenStreetMap</a> contributors, <a href="https://creativecommons.org/licenses/by-sa/2.0/">CC-BY-SA</a>, Imagery © <a href="https://www.mapbox.com/">Mapbox</a>',
@@ -644,14 +644,14 @@ document.addEventListener('DOMContentLoaded', function () {
 
 	function prepareFitData(data) {
 		activityLabel = new Date(data.sessions[0]["start_time"]).toISOString().slice(0, 10) + " " + data.sessions[0].sport;
-		let D = new Date(data.records[0].timestamp);
-		let timeoffset = D.getHours() + D.getMinutes() / 60;
+		// time axis: hours passed since the first record
+		const startTime = new Date(data.records[0].timestamp).getTime();
+		const hoursFromStart = t => (new Date(t).getTime() - startTime) / 3600000;
 		let paceFlag = false;
 		let hreFlag = false;
 		for (let k in data.records) {
 			let record = data.records[k];
-			D = new Date(record.timestamp);
-			data.records[k].timestamp = D.getHours() + D.getMinutes() / 60 - timeoffset;
+			data.records[k].timestamp = hoursFromStart(record.timestamp);
 			data.records[k].distance = isNaN(record.distance) ? NaN : record.distance / 1000;
 			paceFlag = paceFlag || ("speed" in record && !isNaN(record.speed)) ||
 				("enhanced_speed" in record && !isNaN(record.enhanced_speed));
@@ -667,8 +667,7 @@ document.addEventListener('DOMContentLoaded', function () {
 		hreFlag = false;
 		for (let k in data.laps) {
 			let record = data.laps[k];
-			D = new Date(record.start_time);
-			data.laps[k].start_time = D.getHours() + D.getMinutes() / 60 - timeoffset;
+			data.laps[k].start_time = hoursFromStart(record.start_time);
 			paceFlag = paceFlag || ("avg_speed" in record && !isNaN(record.avg_speed)) ||
 				("enhanced_avg_speed" in record && !isNaN(record.enhanced_avg_speed));
 			if (paceFlag) {
